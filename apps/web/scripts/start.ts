@@ -1,7 +1,12 @@
-// `pnpm --filter @silapor/web run start` — production entry for the VPS.
-// Requires `pnpm --filter @silapor/web run build` first.
+// `pnpm --filter @silapor/web run start` — production entry for VPS and
+// single-container PaaS (Render/Koyeb). Requires `pnpm --filter @silapor/web run build` first.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import {
+  isInlineWorkerEnabled,
+  startInlineWorker,
+  type InlineWorkerHandle,
+} from '../src/server/inline-worker';
 import { createProductionServer } from '../src/server/production-server';
 
 const port = Number.parseInt(process.env['PORT'] ?? '3000', 10) || 3000;
@@ -23,8 +28,17 @@ const server = createProductionServer({
 await server.ready();
 console.log(`[silapor-web] listening on ${server.url ?? `${hostname}:${port}`}`);
 
+let inlineWorker: InlineWorkerHandle | null = null;
+if (isInlineWorkerEnabled()) {
+  inlineWorker = await startInlineWorker();
+  console.log('[silapor-web] inline worker enabled');
+}
+
 const shutdown = (): void => {
-  void server.close().then(() => process.exit(0));
+  void Promise.allSettled([
+    inlineWorker !== null ? inlineWorker.stop() : Promise.resolve(),
+    server.close(),
+  ]).then(() => process.exit(0));
 };
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
