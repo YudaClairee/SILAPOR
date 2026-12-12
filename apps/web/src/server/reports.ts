@@ -60,6 +60,7 @@ import {
   type FacilityCategory,
   type IssueType,
   type AdminReportDetail,
+  type AdminReportListItem,
   type AdminReportListResult,
   type CampusReportDetail,
   type CampusReportStats,
@@ -94,6 +95,10 @@ import {
 import { createAttachmentStorage, type AttachmentStorage } from '@silapor/storage';
 import { requireAdmin, requireUser } from './auth';
 import { removeStagedObjects, resolveStagedPhotoKeys } from './uploads.js';
+import {
+  buildAdminReportsCsvFilename,
+  formatAdminReportsCsv,
+} from '../lib/admin-reports-csv.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -475,6 +480,57 @@ export async function listAllReportsRoute(
   const conn = getDb();
   try {
     return await repoListAdminReports(conn.db, options);
+  } finally {
+    await conn.close().catch(() => undefined);
+  }
+}
+
+export interface AdminReportsCsvExportResult {
+  readonly csv: string;
+  readonly filename: string;
+  readonly count: number;
+  readonly total: number;
+}
+
+const EXPORT_BATCH_SIZE = 200;
+const MAX_EXPORT_ROWS = 10_000;
+
+export async function exportAdminReportsCsvRoute(
+  req: Request,
+  url: string | URL,
+): Promise<AdminReportsCsvExportResult> {
+  await requireAdmin(req);
+  const filterOptions = parseAdminReportsQuery(url);
+  const conn = getDb();
+  try {
+    const [categories, firstPage] = await Promise.all([
+      repoListCategories(conn.db, { includeInactive: true, limit: EXPORT_BATCH_SIZE }),
+      repoListAdminReports(conn.db, { ...filterOptions, limit: EXPORT_BATCH_SIZE, offset: 0 }),
+    ]);
+
+    const items: AdminReportListItem[] = [...firstPage.items];
+    const total = firstPage.total;
+    const cap = Math.min(total, MAX_EXPORT_ROWS);
+
+    while (items.length < cap) {
+      const page = await repoListAdminReports(conn.db, {
+        ...filterOptions,
+        limit: EXPORT_BATCH_SIZE,
+        offset: items.length,
+      });
+      if (page.items.length === 0) {
+        break;
+      }
+      items.push(...page.items);
+    }
+
+    const categoryNames = new Map(categories.map((c) => [c.id, c.name] as const));
+    return {
+      csv: formatAdminReportsCsv(items, categoryNames),
+      filename: buildAdminReportsCsvFilename(),
+      count: items.length,
+      total,
+    };
   } finally {
     await conn.close().catch(() => undefined);
   }

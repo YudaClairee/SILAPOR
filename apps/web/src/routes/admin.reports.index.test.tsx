@@ -211,4 +211,90 @@ describe('admin kelola laporan', () => {
     expect(await screen.findByText('Gagal memuat laporan (500).')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeInTheDocument();
   });
+
+  it('exports filtered reports as CSV when clicking Ekspor CSV', async () => {
+    const requestedUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        requestedUrls.push(url);
+        if (url.includes('/api/admin/reports/export')) {
+          return {
+            status: 200,
+            ok: true,
+            headers: new Headers({
+              'Content-Disposition': 'attachment; filename="laporan-silapor-2026-10-19.csv"',
+            }),
+            blob: async () => new Blob(['\uFEFFNomor Laporan\r\nMNT-2026-000001\r\n']),
+          };
+        }
+        if (url.includes('/api/admin/reports')) {
+          return {
+            status: 200,
+            ok: true,
+            json: async () => listPayload(),
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          json: async () => ({ locations: [], categories: [], issueTypes: [], assets: [] }),
+        };
+      }),
+    );
+
+    const createObjectURL = vi.fn(() => 'blob:mock-csv');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    try {
+      renderPage();
+      const exportButton = await screen.findByRole('button', { name: 'Ekspor CSV' });
+      expect(exportButton).not.toBeDisabled();
+
+      fireEvent.click(exportButton);
+      await vi.waitFor(() => {
+        expect(clickSpy).toHaveBeenCalledTimes(1);
+      });
+
+      const exportUrl = requestedUrls.find((u) => u.includes('/api/admin/reports/export'));
+      expect(exportUrl).toBeDefined();
+      expect(exportUrl).not.toContain('limit=');
+      expect(exportUrl).not.toContain('offset=');
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-csv');
+    } finally {
+      clickSpy.mockRestore();
+    }
+  });
+
+  it('shows an error alert when CSV export fails and disables export when list is empty', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/admin/reports/export')) {
+          return { status: 500, ok: false, headers: new Headers() };
+        }
+        if (url.includes('/api/admin/reports')) {
+          return { status: 200, ok: true, json: async () => listPayload() };
+        }
+        return {
+          status: 200,
+          ok: true,
+          json: async () => ({ locations: [], categories: [], issueTypes: [], assets: [] }),
+        };
+      }),
+    );
+
+    renderPage();
+    const exportButton = await screen.findByRole('button', { name: 'Ekspor CSV' });
+    fireEvent.click(exportButton);
+
+    expect(
+      await screen.findByText('Gagal mengekspor CSV (500). Coba lagi beberapa saat.'),
+    ).toBeInTheDocument();
+  });
 });

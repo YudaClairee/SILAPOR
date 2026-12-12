@@ -21,6 +21,7 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  DownloadIcon,
   EmptyState,
   ErrorPanel,
   FilterIcon,
@@ -500,6 +501,8 @@ function AdminReportsPage() {
   const [clientError, setClientError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(() => hasAdvancedFilters(search));
   const [fields, setFields] = useState<AdminListSearch>({ ...search });
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // SSR fallback: load the same bundle client-side once after hydration.
   // A fresh loader payload (search change) discards client state.
@@ -537,6 +540,7 @@ function AdminReportsPage() {
 
   // Keep the filter form in sync with the URL after apply/reset/pagination.
   useEffect(() => {
+    setExportError(null);
     setFields((previous) => {
       const next = { ...search };
       return shallowEqualSearch(previous, next) ? previous : { ...next };
@@ -579,6 +583,57 @@ function AdminReportsPage() {
     });
   }
 
+  async function handleExportCsv(): Promise<void> {
+    if (exporting) {
+      return;
+    }
+    setExporting(true);
+    setExportError(null);
+    try {
+      const params = buildAdminListParams({
+        search: search.search,
+        status: search.status,
+        categoryId: search.categoryId,
+        locationId: search.locationId,
+        priority: search.priority,
+        kind: search.kind,
+        reporterId: search.reporterId,
+        from: search.from,
+        to: search.to,
+        sort: search.sort,
+      });
+      delete params['limit'];
+      delete params['offset'];
+      const query = toAdminListQuery(params);
+      const url = query === '' ? '/api/admin/reports/export' : `/api/admin/reports/export?${query}`;
+      const response = await fetch(url, { credentials: 'include' });
+      if (response.status === 401) {
+        await navigate({ to: '/login' });
+        return;
+      }
+      if (!response.ok) {
+        setExportError(`Gagal mengekspor CSV (${response.status}). Coba lagi beberapa saat.`);
+        return;
+      }
+      const blob = await response.blob();
+      const disposition = response.headers.get('Content-Disposition') ?? '';
+      const filenameMatch = /filename="([^"]+)"/.exec(disposition);
+      const filename = filenameMatch?.[1] ?? 'laporan-silapor.csv';
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      setExportError('Gagal mengekspor CSV. Periksa koneksi Anda lalu coba lagi.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const inactiveFilterCount = [
     search.categoryId,
     search.locationId,
@@ -588,18 +643,51 @@ function AdminReportsPage() {
     search.to,
   ].filter((value) => value !== '').length;
 
+  const exportDisabled = exporting || clientPending || forbidden || loadError !== null || total === 0;
+
   return (
     <section aria-labelledby="admin-reports-title" className="w-full">
-      <h1
-        id="admin-reports-title"
-        className="text-[32px] font-bold leading-[1.15] tracking-tight text-[#202a33] sm:text-[36px]"
-      >
-        Kelola Laporan
-      </h1>
-      <p className="mt-2 max-w-[920px] text-[15px] leading-relaxed text-[#5c6b7a]">
-        Pusat penemuan, penyaringan, perbandingan prioritas otomatis, dan pengelolaan laporan
-        fasilitas kampus.
-      </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1
+            id="admin-reports-title"
+            className="text-[32px] font-bold leading-[1.15] tracking-tight text-[#202a33] sm:text-[36px]"
+          >
+            Kelola Laporan
+          </h1>
+          <p className="mt-2 max-w-[920px] text-[15px] leading-relaxed text-[#5c6b7a]">
+            Pusat penemuan, penyaringan, perbandingan prioritas otomatis, dan pengelolaan laporan
+            fasilitas kampus.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={exportDisabled}
+          aria-busy={exporting}
+          onClick={() => void handleExportCsv()}
+          className="shrink-0 self-start border-[#d7e0ea] bg-white font-semibold text-[#202a33] hover:bg-[#f8fafc]"
+        >
+          <DownloadIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+          {exporting ? 'Mengekspor...' : 'Ekspor CSV'}
+        </Button>
+      </div>
+
+      {exportError === null ? null : (
+        <div
+          role="alert"
+          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f5c2c7] bg-[#fdf2f3] px-4 py-3 text-[14px] text-[#842029]"
+        >
+          <span>{exportError}</span>
+          <button
+            type="button"
+            onClick={() => setExportError(null)}
+            className="min-h-[44px] rounded px-3 text-[13px] font-semibold underline underline-offset-2 hover:bg-[#f8d7da]"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       <div className={`${CARD_CLASSES} mt-6 px-3 py-2.5`}>
         <div className="flex flex-wrap items-center gap-1">

@@ -55,6 +55,7 @@ import { Route as ApiAdminCategoriesIdRouteImport } from './routes/api/admin/cat
 import { Route as ApiAdminIssueTypesIdRouteImport } from './routes/api/admin/issue-types.$id'
 import { Route as ApiAdminLocationsIdRouteImport } from './routes/api/admin/locations.$id'
 import { Route as ApiAdminReportsIdRouteImport } from './routes/api/admin/reports.$id'
+import { Route as ApiAdminReportsExportRouteImport } from './routes/api/admin/reports.export'
 import { Route as ApiAdminTechniciansIdRouteImport } from './routes/api/admin/technicians.$id'
 import { Route as ApiNotificationsIdReadRouteImport } from './routes/api/notifications.$id.read'
 import { Route as ApiReportsIdAttachmentsRouteImport } from './routes/api/reports.$id.attachments'
@@ -299,6 +300,11 @@ const ApiAdminReportsIdRoute = ApiAdminReportsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiAdminReportsRoute,
 } as any)
+const ApiAdminReportsExportRoute = ApiAdminReportsExportRouteImport.update({
+  id: '/export',
+  path: '/export',
+  getParentRoute: () => ApiAdminReportsRoute,
+} as any)
 const ApiAdminTechniciansIdRoute = ApiAdminTechniciansIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -406,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/issue-types/$id': typeof ApiAdminIssueTypesIdRoute
   '/api/admin/locations/$id': typeof ApiAdminLocationsIdRoute
   '/api/admin/reports/$id': typeof ApiAdminReportsIdRouteWithChildren
+  '/api/admin/reports/export': typeof ApiAdminReportsExportRoute
   '/api/admin/technicians/$id': typeof ApiAdminTechniciansIdRoute
   '/api/notifications/$id/read': typeof ApiNotificationsIdReadRoute
   '/api/reports/$id/attachments': typeof ApiReportsIdAttachmentsRouteWithChildren
@@ -463,6 +470,7 @@ export interface FileRoutesByTo {
   '/api/admin/issue-types/$id': typeof ApiAdminIssueTypesIdRoute
   '/api/admin/locations/$id': typeof ApiAdminLocationsIdRoute
   '/api/admin/reports/$id': typeof ApiAdminReportsIdRouteWithChildren
+  '/api/admin/reports/export': typeof ApiAdminReportsExportRoute
   '/api/admin/technicians/$id': typeof ApiAdminTechniciansIdRoute
   '/api/notifications/$id/read': typeof ApiNotificationsIdReadRoute
   '/api/reports/$id/attachments': typeof ApiReportsIdAttachmentsRouteWithChildren
@@ -523,6 +531,7 @@ export interface FileRoutesById {
   '/api/admin/issue-types/$id': typeof ApiAdminIssueTypesIdRoute
   '/api/admin/locations/$id': typeof ApiAdminLocationsIdRoute
   '/api/admin/reports/$id': typeof ApiAdminReportsIdRouteWithChildren
+  '/api/admin/reports/export': typeof ApiAdminReportsExportRoute
   '/api/admin/technicians/$id': typeof ApiAdminTechniciansIdRoute
   '/api/notifications/$id/read': typeof ApiNotificationsIdReadRoute
   '/api/reports/$id/attachments': typeof ApiReportsIdAttachmentsRouteWithChildren
@@ -584,6 +593,7 @@ export interface FileRouteTypes {
     | '/api/admin/issue-types/$id'
     | '/api/admin/locations/$id'
     | '/api/admin/reports/$id'
+    | '/api/admin/reports/export'
     | '/api/admin/technicians/$id'
     | '/api/notifications/$id/read'
     | '/api/reports/$id/attachments'
@@ -641,6 +651,7 @@ export interface FileRouteTypes {
     | '/api/admin/issue-types/$id'
     | '/api/admin/locations/$id'
     | '/api/admin/reports/$id'
+    | '/api/admin/reports/export'
     | '/api/admin/technicians/$id'
     | '/api/notifications/$id/read'
     | '/api/reports/$id/attachments'
@@ -700,6 +711,7 @@ export interface FileRouteTypes {
     | '/api/admin/issue-types/$id'
     | '/api/admin/locations/$id'
     | '/api/admin/reports/$id'
+    | '/api/admin/reports/export'
     | '/api/admin/technicians/$id'
     | '/api/notifications/$id/read'
     | '/api/reports/$id/attachments'
@@ -1061,6 +1073,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminReportsIdRouteImport
       parentRoute: typeof ApiAdminReportsRoute
     }
+    '/api/admin/reports/export': {
+      id: '/api/admin/reports/export'
+      path: '/export'
+      fullPath: '/api/admin/reports/export'
+      preLoaderRoute: typeof ApiAdminReportsExportRouteImport
+      parentRoute: typeof ApiAdminReportsRoute
+    }
     '/api/admin/technicians/$id': {
       id: '/api/admin/technicians/$id'
       path: '/$id'
@@ -1326,10 +1345,12 @@ const ApiAdminReportsIdRouteWithChildren =
 
 interface ApiAdminReportsRouteChildren {
   ApiAdminReportsIdRoute: typeof ApiAdminReportsIdRouteWithChildren
+  ApiAdminReportsExportRoute: typeof ApiAdminReportsExportRoute
 }
 
 const ApiAdminReportsRouteChildren: ApiAdminReportsRouteChildren = {
   ApiAdminReportsIdRoute: ApiAdminReportsIdRouteWithChildren,
+  ApiAdminReportsExportRoute: ApiAdminReportsExportRoute,
 }
 
 const ApiAdminReportsRouteWithChildren = ApiAdminReportsRoute._addFileChildren(
